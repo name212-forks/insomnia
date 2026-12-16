@@ -2312,6 +2312,7 @@ export const updateGitRepoAction = async ({
       gitRepository = await services.gitRepository.getById(effectiveId);
       invariant(gitRepository, 'GitRepository not found');
 
+      // Only enforce the policy when the repo URL changes, so credential or author updates on existing repos are not blocked
       if (gitRepository.uri !== gitURI) {
         const errors = await enforcePolicy();
         if (errors) {
@@ -2385,6 +2386,11 @@ export const updateGitRepoAction = async ({
       errors: [e.message],
     };
   }
+};
+
+export const checkGitRepoPolicyAction = async ({ organizationId, uri }: { organizationId: string; uri: string }) => {
+  const { errors } = await enforceGitRepoPolicy({ organizationId, uri });
+  return { errors: errors ?? null };
 };
 
 export const resetGitRepoAction = async ({ projectId, workspaceId }: { projectId: string; workspaceId?: string }) => {
@@ -4249,6 +4255,7 @@ export interface GitServiceAPI {
   cleanupGitRepoStorage: typeof cleanupGitRepoStorageAction;
   relocateGitRepo: typeof relocateGitRepoAction;
   updateGitRepo: typeof updateGitRepoAction;
+  checkGitRepoPolicy: typeof checkGitRepoPolicyAction;
   resetGitRepo: typeof resetGitRepoAction;
   commitToGitRepo: typeof commitToGitRepoAction;
   commitAndPushToGitRepo: typeof commitAndPushToGitRepoAction;
@@ -4337,6 +4344,9 @@ export const registerGitServiceAPI = () => {
   );
   ipcMainHandle('git.updateGitRepo', (_, options: Parameters<typeof updateGitRepoAction>[0]) =>
     updateGitRepoAction(options),
+  );
+  ipcMainHandle('git.checkGitRepoPolicy', (_, options: Parameters<typeof checkGitRepoPolicyAction>[0]) =>
+    checkGitRepoPolicyAction(options),
   );
   ipcMainHandle('git.resetGitRepo', (_, options: Parameters<typeof resetGitRepoAction>[0]) =>
     resetGitRepoAction(options),
